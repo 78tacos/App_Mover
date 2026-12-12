@@ -1,0 +1,755 @@
+<Window x:Class="AppMover.Gui.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="App Mover — Safe NTFS App, Backup &amp; Offline OS Relocator"
+        Icon="pack://application:,,,/Assets/AppMover.ico"
+        Height="820" Width="1280" MinHeight="660" MinWidth="1020"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgPrimary}"
+        Foreground="{StaticResource TextPrimary}"
+        FontFamily="Segoe UI">
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="235"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- SIDEBAR -->
+        <Border Grid.Column="0" Background="{StaticResource BgSidebar}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,1,0">
+            <DockPanel LastChildFill="True">
+                <!-- App Brand -->
+                <StackPanel DockPanel.Dock="Top" Margin="18,18,18,12">
+                    <TextBlock Text="App Mover" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
+                    <TextBlock Text="Relocate • Backup • Offline OS" FontSize="11.5" Foreground="{StaticResource TextSecondary}" Margin="0,2,0,0"/>
+                </StackPanel>
+
+                <!-- Admin & Destination Footer in Sidebar -->
+                <StackPanel DockPanel.Dock="Bottom" Margin="12,10,12,14">
+                    <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="Default Destination" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                            <DockPanel Margin="0,4,0,0">
+                                <Button DockPanel.Dock="Right" Content="..." Style="{StaticResource SecondaryButton}" Padding="8,4" Margin="6,0,0,0"
+                                        Command="{Binding BrowseDefaultDestRootCommand}" ToolTip="Choose default destination root"/>
+                                <TextBox Text="{Binding DefaultDestinationRoot, UpdateSourceTrigger=PropertyChanged}" FontSize="12" Padding="6,4"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="10">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="8" Height="8" Margin="0,0,7,0" VerticalAlignment="Center">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="{StaticResource WarningAmber}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsAdministrator}" Value="True">
+                                                    <Setter Property="Fill" Value="{StaticResource SuccessGreen}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                                <TextBlock Text="{Binding AdminStatusText}" FontSize="12" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <Button Content="Restart as Admin" Style="{StaticResource SecondaryButton}" Margin="0,8,0,0" Padding="8,5" FontSize="12"
+                                    Visibility="{Binding IsAdministrator, Converter={StaticResource InvBoolToVis}}"
+                                    Command="{Binding RestartAsAdminCommand}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Nav Menu -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,4">
+                        <Button Style="{StaticResource NavButton}" Command="{Binding SelectSectionCommand}" CommandParameter="Dashboard"
+                                Content="Overview &amp; Quick Move"/>
+                        <Button Style="{StaticResource NavButton}" Command="{Binding SelectSectionCommand}" CommandParameter="Apps"
+                                Content="Installed Apps &amp; Games"/>
+                        <Button Style="{StaticResource NavButton}" Command="{Binding SelectSectionCommand}" CommandParameter="Scanner"
+                                Content="Space Scanner"/>
+                        <Button Style="{StaticResource NavButton}" Command="{Binding SelectSectionCommand}" CommandParameter="Queue">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Batch Queue"/>
+                                <Border Background="{StaticResource AccentBlue}" CornerRadius="9" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding QueueCount}" FontSize="11" FontWeight="Bold" Foreground="White"/>
+                                </Border>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource NavButton}" Command="{Binding SelectSectionCommand}" CommandParameter="History"
+                                Content="Moved &amp; Junction Repair"/>
+                        <Button Style="{StaticResource NavButton}" Command="{Binding SelectSectionCommand}" CommandParameter="WindowsApps"
+                                Content="Store &amp; User Folders"/>
+                        <Button Style="{StaticResource NavButton}" Command="{Binding SelectSectionCommand}" CommandParameter="Offline"
+                                Content="Offline Windows OS"/>
+                        <Button Style="{StaticResource NavButton}" Command="{Binding SelectSectionCommand}" CommandParameter="Backup"
+                                Content="Backup &amp; Encrypt"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- MAIN WORKSPACE -->
+        <DockPanel Grid.Column="1" LastChildFill="True">
+            <!-- BOTTOM PROGRESS & ACTIVITY LOG BAR -->
+            <Border DockPanel.Dock="Bottom" Background="{StaticResource BgSidebar}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0">
+                <StackPanel>
+                    <Border Visibility="{Binding IsLogExpanded, Converter={StaticResource BoolToVis}}"
+                            Height="140" Background="#0C0E14" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="12,8">
+                        <ListBox ItemsSource="{Binding ActivityLog}" Background="Transparent" BorderThickness="0"
+                                 Foreground="{StaticResource TextSecondary}" FontFamily="Consolas" FontSize="11.5"/>
+                    </Border>
+
+                    <Grid Margin="16,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="165"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="{StaticResource BgCardAlt}" CornerRadius="5" Padding="8,3" Margin="0,0,10,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PhaseLabel}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlue}"/>
+                        </Border>
+
+                        <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" VerticalAlignment="Center"
+                                   Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+
+                        <TextBlock Grid.Column="2" Text="{Binding SpeedEtaText}" VerticalAlignment="Center"
+                                   Foreground="{StaticResource SuccessGreen}" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,12,0"/>
+
+                        <ProgressBar Grid.Column="3" Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" VerticalAlignment="Center" Margin="0,0,12,0"/>
+
+                        <StackPanel Grid.Column="4" Orientation="Horizontal">
+                            <Button Content="Cancel" Style="{StaticResource DangerButton}" Padding="10,4" Margin="0,0,8,0"
+                                    Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"
+                                    Command="{Binding CancelActiveOperationCommand}"/>
+                            <Button Content="Activity Log" Style="{StaticResource SecondaryButton}" Padding="10,4" FontSize="12"
+                                    Command="{Binding ToggleLogCommand}"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- CONTENT VIEWS -->
+            <Grid Margin="22,18">
+
+                <!-- 1. DASHBOARD & QUICK MOVE -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding IsDashboardActive, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,16">
+                            <Button DockPanel.Dock="Right" Content="Refresh All" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshAllCommand}"/>
+                            <StackPanel>
+                                <TextBlock Text="Overview &amp; Drives" FontSize="22" FontWeight="Bold"/>
+                                <TextBlock Text="Monitor disk space, run pre-flight safety checks, close file locks, or relocate any folder."
+                                           Foreground="{StaticResource TextSecondary}" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <UniformGrid Columns="3" Margin="0,0,0,16">
+                            <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                                <StackPanel>
+                                    <TextBlock Text="Active Moved Items" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBlock Text="{Binding ActiveMovedCount}" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardBorder}" Margin="5,0">
+                                <StackPanel>
+                                    <TextBlock Text="Space Relocated" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBlock Text="{Binding TotalMovedBytes, Mode=OneWay, Converter={StaticResource ByteSizeConverter}}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource SuccessGreen}" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardBorder}" Margin="10,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Batch Queue" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBlock Text="{Binding QueueCount}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource AccentBlue}" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <TextBlock Text="Storage Drives" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                        <ItemsControl ItemsSource="{Binding Drives}" Margin="0,0,0,18">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource CardBorder}" Width="285" Margin="0,0,12,12">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,8">
+                                                <Button DockPanel.Dock="Right" Content="Scan" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11.5"
+                                                        Command="{Binding DataContext.ScanDriveCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"/>
+                                                <TextBlock Text="{Binding DisplayName, Mode=OneWay}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                            <ProgressBar Value="{Binding UsedPercent, Mode=OneWay}" Maximum="100"
+                                                         Foreground="{Binding UsedPercent, Mode=OneWay, Converter={StaticResource UsagePercentToBrush}}"
+                                                         Margin="0,0,0,8"/>
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding UsedPercent, Mode=OneWay, StringFormat={}{0:0.0}% used}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
+                                                <TextBlock FontSize="12" Foreground="{StaticResource TextPrimary}">
+                                                    <Run Text="{Binding FreeBytes, Mode=OneWay, Converter={StaticResource ByteSizeConverter}}"/>
+                                                    <Run Text=" free of " Foreground="{StaticResource TextSecondary}"/>
+                                                    <Run Text="{Binding TotalBytes, Mode=OneWay, Converter={StaticResource ByteSizeConverter}}" Foreground="{StaticResource TextSecondary}"/>
+                                                </TextBlock>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- Quick Move Card -->
+                        <Border Style="{StaticResource CardBorder}">
+                            <StackPanel>
+                                <TextBlock Text="Quick Move Any Folder or Game" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <TextBlock Text="Uses smart collision-free naming, atomic swap with rollback, and 1-click locking-process closure."
+                                           Foreground="{StaticResource TextSecondary}" FontSize="12.5" Margin="0,0,0,14"/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="10"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="10"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Source Folder" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding QuickSourcePath, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <Button Grid.Row="0" Grid.Column="2" Content="Browse..." Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding BrowseQuickSourceCommand}"/>
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Destination" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding QuickDestinationPath, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <Button Grid.Row="2" Grid.Column="2" Content="Browse..." Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding BrowseQuickDestCommand}"/>
+
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Display Name" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding QuickDisplayName, UpdateSourceTrigger=PropertyChanged}"/>
+                                </Grid>
+
+                                <DockPanel Margin="0,14,0,0">
+                                    <CheckBox DockPanel.Dock="Left" Content="Strict SHA-256 verification" IsChecked="{Binding VerifyHashes}" VerticalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button Content="Close Locking Processes" Style="{StaticResource DangerButton}" Margin="0,0,8,0"
+                                                Visibility="{Binding HasQuickLockingProcesses, Converter={StaticResource BoolToVis}}"
+                                                Command="{Binding CloseQuickLocksCommand}"/>
+                                        <Button Content="Backup Archive..." Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding SendQuickToBackupCommand}"/>
+                                        <Button Content="Safety Check" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding CheckQuickMoveCommand}"/>
+                                        <Button Content="Add to Queue" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding AddQuickToQueueCommand}"/>
+                                        <Button Content="Move Now" Style="{StaticResource PrimaryButton}" Command="{Binding RunQuickMoveCommand}"/>
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <Border Background="{StaticResource BgInput}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,12,0,0">
+                                    <TextBlock Text="{Binding QuickSafetyReport}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 2. INSTALLED APPS & GAMES (Multi-Select, Filters, Companions, Custom Folders) -->
+                <DockPanel Visibility="{Binding IsAppsActive, Converter={StaticResource BoolToVis}}">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <DockPanel Margin="0,0,0,10">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Rescan Apps" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Command="{Binding ScanAppsCommand}"/>
+                                <Button Content="Exact Sizes" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Command="{Binding CalculateAppSizesCommand}"/>
+                                <Button Content="Find App Data" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Command="{Binding FindCompanionsCommand}"/>
+                                <Button Content="Backup..." Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Command="{Binding BackupSelectedAppCommand}"/>
+                                <Button Content="Queue Selected" Style="{StaticResource PrimaryButton}" Command="{Binding QueueSelectedAppsCommand}"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Installed Apps &amp; Games" FontSize="22" FontWeight="Bold"/>
+                                <TextBlock Text="Ctrl/Shift-click to multi-select. Scans Registry, AppData, Steam, Epic, Program Files, Start Menu &amp; Custom Folders."
+                                           Foreground="{StaticResource TextSecondary}" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <!-- Search + Drive + Min Size -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="125"/>
+                                <ColumnDefinition Width="125"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding AppSearchFilter, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"
+                                     ToolTip="Filter by name, publisher, source, or path"/>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding DriveFilterOptions}" SelectedItem="{Binding AppDriveFilter}" Margin="0,0,8,0"/>
+                            <ComboBox Grid.Column="2" ItemsSource="{Binding MinSizeFilterOptions}" SelectedItem="{Binding AppMinSizeFilter}" Margin="0,0,8,0"/>
+                            <Button Grid.Column="3" Content="Open Folder" Style="{StaticResource SecondaryButton}" Command="{Binding OpenSelectedAppFolderCommand}"/>
+                        </Grid>
+
+                        <!-- Source Filter Chips + Custom Folders -->
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <CheckBox Content="Start Menu .lnk" IsChecked="{Binding ScanStartMenuShortcuts}" Margin="0,0,10,0"/>
+                                <Button Content="+ Custom Folder" Style="{StaticResource SecondaryButton}" Padding="8,4" FontSize="11.5" Command="{Binding AddCustomScanFolderCommand}"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Source:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}" Margin="0,0,8,0"/>
+                                <Button Content="All" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11.5" Margin="0,0,5,0" Command="{Binding SetSourceFilterCommand}" CommandParameter="All"/>
+                                <Button Content="Steam" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11.5" Margin="0,0,5,0" Command="{Binding SetSourceFilterCommand}" CommandParameter="Steam"/>
+                                <Button Content="Epic" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11.5" Margin="0,0,5,0" Command="{Binding SetSourceFilterCommand}" CommandParameter="Epic"/>
+                                <Button Content="AppData" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11.5" Margin="0,0,5,0" Command="{Binding SetSourceFilterCommand}" CommandParameter="AppData"/>
+                                <Button Content="Start Menu" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11.5" Margin="0,0,5,0" Command="{Binding SetSourceFilterCommand}" CommandParameter="Start Menu"/>
+                                <Button Content="Custom" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11.5" Margin="0,0,5,0" Command="{Binding SetSourceFilterCommand}" CommandParameter="Custom"/>
+                                <Button Content="Moved" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11.5" Command="{Binding SetSourceFilterCommand}" CommandParameter="Moved"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+
+                    <!-- Companion Data Bottom Drawer -->
+                    <Border DockPanel.Dock="Bottom" Style="{StaticResource CardBorder}" Padding="10" Margin="0,10,0,0" MaxHeight="165">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Content="Queue Selected Companion Data" Style="{StaticResource SecondaryButton}" Padding="8,4" FontSize="11.5"
+                                        Command="{Binding QueueSelectedCompanionCommand}"/>
+                                <TextBlock Text="Accompanying App Data / Models / Caches (select an app above and click 'Find App Data')" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <DataGrid ItemsSource="{Binding CompanionFolders}" SelectedItem="{Binding SelectedCompanion}" RowHeight="30">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Data Folder" Binding="{Binding Name, Mode=OneWay}" Width="160"/>
+                                    <DataGridTextColumn Header="Category" Binding="{Binding Category, Mode=OneWay}" Width="165"/>
+                                    <DataGridTextColumn Header="Size" Binding="{Binding SizeBytes, Mode=OneWay, Converter={StaticResource ByteSizeConverter}}" Width="95"/>
+                                    <DataGridTextColumn Header="Junction?" Binding="{Binding IsJunction, Mode=OneWay}" Width="75"/>
+                                    <DataGridTextColumn Header="Path" Binding="{Binding FullPath, Mode=OneWay}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Multi-Select Apps Grid -->
+                    <DataGrid x:Name="AppsDataGrid" ItemsSource="{Binding AppsView}" SelectedItem="{Binding SelectedApp}"
+                              SelectionMode="Extended" SelectionChanged="AppsDataGrid_SelectionChanged">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Application" Binding="{Binding Name, Mode=OneWay}" Width="210"/>
+                            <DataGridTextColumn Header="Publisher" Binding="{Binding Publisher, Mode=OneWay}" Width="135"/>
+                            <DataGridTextColumn Header="Source" Binding="{Binding Source, Mode=OneWay}" Width="150"/>
+                            <DataGridTextColumn Header="Size" Binding="{Binding SizeBytes, Mode=OneWay, Converter={StaticResource ByteSizeConverter}}" Width="90"/>
+                            <DataGridTextColumn Header="Admin?" Binding="{Binding RequiresElevation, Mode=OneWay}" Width="62"/>
+                            <DataGridTextColumn Header="Moved?" Binding="{Binding IsAlreadyMoved, Mode=OneWay}" Width="62"/>
+                            <DataGridTextColumn Header="Install Location" Binding="{Binding InstallLocation, Mode=OneWay}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+
+                <!-- 3. SPACE SCANNER -->
+                <DockPanel Visibility="{Binding IsScannerActive, Converter={StaticResource BoolToVis}}">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBlock Text="Space Usage Scanner" FontSize="22" FontWeight="Bold"/>
+                        <TextBlock Text="Find the largest folders, games, and caches worth moving or archiving." Foreground="{StaticResource TextSecondary}" Margin="0,2,0,10"/>
+
+                        <DockPanel Margin="0,0,0,8">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Browse..." Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding BrowseScanPathCommand}"/>
+                                <Button Content="Up" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding SpaceScanUpCommand}"/>
+                                <Button Content="Scan Folder" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Command="{Binding RunSpaceScanCommand}"/>
+                            </StackPanel>
+                            <TextBox Text="{Binding SpaceScanPath, UpdateSourceTrigger=PropertyChanged}"/>
+                        </DockPanel>
+
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Drill Down" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding DrillDownScanEntryCommand}"/>
+                                <Button Content="Backup..." Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding BackupSelectedScanEntryCommand}"/>
+                                <Button Content="Add Selected to Queue" Style="{StaticResource PrimaryButton}" Command="{Binding QueueSelectedScanEntryCommand}"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Jump:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}" Margin="0,0,8,0"/>
+                                <Button Content="Program Files" Style="{StaticResource SecondaryButton}" Padding="8,4" FontSize="11.5" Margin="0,0,6,0" Command="{Binding ScanPresetPathCommand}" CommandParameter="{Binding ProgramFilesPath}"/>
+                                <Button Content="Program Files (x86)" Style="{StaticResource SecondaryButton}" Padding="8,4" FontSize="11.5" Margin="0,0,6,0" Command="{Binding ScanPresetPathCommand}" CommandParameter="{Binding ProgramFilesX86Path}"/>
+                                <Button Content="LocalAppData" Style="{StaticResource SecondaryButton}" Padding="8,4" FontSize="11.5" Margin="0,0,6,0" Command="{Binding ScanPresetPathCommand}" CommandParameter="{Binding LocalAppDataPath}"/>
+                                <Button Content="AppData" Style="{StaticResource SecondaryButton}" Padding="8,4" FontSize="11.5" Command="{Binding ScanPresetPathCommand}" CommandParameter="{Binding AppDataPath}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+
+                    <DataGrid ItemsSource="{Binding SpaceScanEntries}" SelectedItem="{Binding SelectedScanEntry}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Folder Name" Binding="{Binding Name, Mode=OneWay}" Width="240"/>
+                            <DataGridTextColumn Header="Size" Binding="{Binding SizeBytes, Mode=OneWay, Converter={StaticResource ByteSizeConverter}}" Width="110"/>
+                            <DataGridTextColumn Header="Files" Binding="{Binding FileCount, Mode=OneWay, StringFormat={}{0:N0}}" Width="90"/>
+                            <DataGridTextColumn Header="Junction?" Binding="{Binding IsJunction, Mode=OneWay}" Width="80"/>
+                            <DataGridTextColumn Header="Full Path" Binding="{Binding FullPath, Mode=OneWay}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+
+                <!-- 4. BATCH QUEUE (with Projected Drive Space Preview) -->
+                <DockPanel Visibility="{Binding IsQueueActive, Converter={StaticResource BoolToVis}}">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <DockPanel Margin="0,0,0,10">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Dry Run All" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding DryRunBatchQueueCommand}"/>
+                                <Button Content="Run Queue" Style="{StaticResource PrimaryButton}" Command="{Binding RunBatchQueueCommand}"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Batch Move Queue" FontSize="22" FontWeight="Bold"/>
+                                <TextBlock Text="Preview projected drive free space, dry-run checks, and relocate multiple apps sequentially." Foreground="{StaticResource TextSecondary}" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <!-- Projected Free Space Cards -->
+                        <ItemsControl ItemsSource="{Binding DriveProjections}" Margin="0,0,0,8">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource CardBorder}" Padding="10,7" Margin="0,0,10,6">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding DriveName, Mode=OneWay}" FontWeight="Bold" Margin="0,0,8,0"/>
+                                            <TextBlock Text="{Binding CurrentFreeBytes, Mode=OneWay, Converter={StaticResource ByteSizeConverter}}" Foreground="{StaticResource TextSecondary}"/>
+                                            <TextBlock Text=" → " Foreground="{StaticResource TextMuted}"/>
+                                            <TextBlock Text="{Binding ProjectedFreeBytes, Mode=OneWay, Converter={StaticResource ByteSizeConverter}}" FontWeight="SemiBold" Foreground="{StaticResource AccentBlue}"/>
+                                            <TextBlock Text=" (" Foreground="{StaticResource TextMuted}"/>
+                                            <TextBlock Text="{Binding DeltaBytes, Mode=OneWay, Converter={StaticResource ByteSizeConverter}}" Foreground="{StaticResource SuccessGreen}"/>
+                                            <TextBlock Text=")" Foreground="{StaticResource TextMuted}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Remove Selected" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding RemoveSelectedBatchItemCommand}"/>
+                                <Button Content="Clear Completed" Style="{StaticResource SecondaryButton}" Command="{Binding ClearCompletedBatchItemsCommand}"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <CheckBox Content="Verify SHA-256 hashes" IsChecked="{Binding VerifyHashes}" Margin="0,0,18,0"/>
+                                <CheckBox Content="Continue on error" IsChecked="{Binding ContinueBatchOnError}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+
+                    <DataGrid ItemsSource="{Binding BatchQueue}" SelectedItem="{Binding SelectedBatchItem}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Item" Binding="{Binding DisplayName, Mode=OneWay}" Width="180"/>
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status, Mode=OneWay}" Width="105"/>
+                            <DataGridTextColumn Header="Progress" Binding="{Binding ProgressPercent, Mode=OneWay, StringFormat={}{0:0}%}" Width="75"/>
+                            <DataGridTextColumn Header="Source" Binding="{Binding SourcePath, Mode=OneWay}" Width="*"/>
+                            <DataGridTextColumn Header="Destination" Binding="{Binding DestinationPath, Mode=OneWay}" Width="*"/>
+                            <DataGridTextColumn Header="Details" Binding="{Binding StatusMessage, Mode=OneWay}" Width="210"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+
+                <!-- 5. MOVED HISTORY & JUNCTION REPAIR -->
+                <TabControl Visibility="{Binding IsHistoryActive, Converter={StaticResource BoolToVis}}">
+                    <TabItem Header="Move History &amp; 1-Click Restore">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Content="Refresh Health" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding RefreshHistoryCommand}"/>
+                                    <Button Content="Open Original" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding OpenHistoryOriginalCommand}"/>
+                                    <Button Content="Open Target" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding OpenHistoryTargetCommand}"/>
+                                    <Button Content="Dry Run Restore" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding DryRunRestoreHistoryCommand}"/>
+                                    <Button Content="1-Click Restore" Style="{StaticResource PrimaryButton}" Command="{Binding RestoreSelectedHistoryCommand}"/>
+                                </StackPanel>
+                                <TextBlock Text="Tracked NTFS Moves &amp; Live Health" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <DataGrid ItemsSource="{Binding MoveHistory}" SelectedItem="{Binding SelectedHistoryItem}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="ID" Binding="{Binding Record.Id, Mode=OneWay}" Width="95"/>
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Record.DisplayName, Mode=OneWay}" Width="165"/>
+                                    <DataGridTextColumn Header="Size" Binding="{Binding Record.SizeBytes, Mode=OneWay, Converter={StaticResource ByteSizeConverter}}" Width="90"/>
+                                    <DataGridTemplateColumn Header="Health" Width="130">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Health, Mode=OneWay}" FontWeight="SemiBold"
+                                                           Foreground="{Binding Health, Mode=OneWay, Converter={StaticResource HealthToBrush}}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Original Path (Junction)" Binding="{Binding Record.OriginalPath, Mode=OneWay}" Width="*"/>
+                                    <DataGridTextColumn Header="Target Location" Binding="{Binding Record.DestinationPath, Mode=OneWay}" Width="*"/>
+                                    <DataGridTextColumn Header="Details" Binding="{Binding HealthDetails, Mode=OneWay}" Width="200"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </TabItem>
+
+                    <TabItem Header="Junction Scanner &amp; Re-Link Repair">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                                <TextBlock Text="Find ALL NTFS junctions on any drive (including external ones), detect broken targets, and re-link or remap drive letters."
+                                           Foreground="{StaticResource TextSecondary}" Margin="0,0,0,10"/>
+                                <DockPanel Margin="0,0,0,8">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button Content="Browse..." Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding BrowseJunctionScanPathCommand}"/>
+                                        <Button Content="Scan Junctions" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Command="{Binding ScanJunctionsCommand}"/>
+                                    </StackPanel>
+                                    <TextBox Text="{Binding JunctionScanRoot, UpdateSourceTrigger=PropertyChanged}"/>
+                                </DockPanel>
+
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Re-Link Selected Junction..." Style="{StaticResource PrimaryButton}" Command="{Binding RelinkSelectedJunctionCommand}"/>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="Bulk Remap Drive Letter:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}" Margin="0,0,8,0"/>
+                                        <TextBox Text="{Binding RemapOldDrive, UpdateSourceTrigger=PropertyChanged}" Width="40" Padding="6,4" Margin="0,0,6,0"/>
+                                        <TextBlock Text="→" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBox Text="{Binding RemapNewDrive, UpdateSourceTrigger=PropertyChanged}" Width="40" Padding="6,4" Margin="0,0,8,0"/>
+                                        <Button Content="Remap All Broken" Style="{StaticResource SecondaryButton}" Command="{Binding BulkRemapJunctionDriveCommand}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </StackPanel>
+
+                            <DataGrid ItemsSource="{Binding DiscoveredJunctions}" SelectedItem="{Binding SelectedDiscoveredJunction}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Status" Binding="{Binding Status, Mode=OneWay}" Width="115"/>
+                                    <DataGridTextColumn Header="Junction Path" Binding="{Binding JunctionPath, Mode=OneWay}" Width="*"/>
+                                    <DataGridTextColumn Header="Target Path" Binding="{Binding TargetPath, Mode=OneWay}" Width="*"/>
+                                    <DataGridTextColumn Header="Tracked ID" Binding="{Binding TrackedRecordId, Mode=OneWay}" Width="105"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </TabItem>
+                </TabControl>
+
+                <!-- 6. MICROSOFT STORE (UWP) & WINDOWS USER FOLDERS -->
+                <Grid Visibility="{Binding IsWindowsAppsActive, Converter={StaticResource BoolToVis}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="260"/>
+                        <RowDefinition Height="14"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Standard User Folders -->
+                    <Border Grid.Row="0" Style="{StaticResource CardBorder}">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Content="Calculate Sizes" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding LoadUserFoldersCommand}"/>
+                                    <Button Content="Relocate Selected Folder..." Style="{StaticResource PrimaryButton}" Command="{Binding RelocateSelectedUserFolderCommand}"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Windows Standard User Folders" FontSize="16" FontWeight="Bold"/>
+                                    <TextBlock Text="Uses native Windows Shell relocation (SHSetKnownFolderPath) — safe for Downloads, Videos, Documents, etc." Foreground="{StaticResource TextSecondary}" FontSize="12"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <DataGrid ItemsSource="{Binding UserFolders}" SelectedItem="{Binding SelectedUserFolder}" RowHeight="32">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Folder" Binding="{Binding DisplayName, Mode=OneWay}" Width="130"/>
+                                    <DataGridTextColumn Header="Size" Binding="{Binding SizeBytes, Mode=OneWay, Converter={StaticResource ByteSizeConverter}}" Width="105"/>
+                                    <DataGridTextColumn Header="Current Path" Binding="{Binding CurrentPath, Mode=OneWay}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Microsoft Store / UWP Apps -->
+                    <Border Grid.Row="2" Style="{StaticResource CardBorder}">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <TextBlock Text="Target Drive:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}" Margin="0,0,6,0"/>
+                                    <ComboBox ItemsSource="{Binding DriveRoots}" SelectedItem="{Binding UwpTargetDrive}" Width="80" Margin="0,0,8,0"/>
+                                    <Button Content="Load Store Apps" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding LoadUwpAppsCommand}"/>
+                                    <Button Content="Move Store App" Style="{StaticResource PrimaryButton}" Command="{Binding MoveSelectedUwpAppCommand}"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Microsoft Store / UWP / Xbox Packages" FontSize="16" FontWeight="Bold"/>
+                                    <TextBlock Text="Uses Windows native Appx volume deployment (Move-AppxPackage)." Foreground="{StaticResource TextSecondary}" FontSize="12"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <DataGrid ItemsSource="{Binding UwpApps}" SelectedItem="{Binding SelectedUwpApp}" RowHeight="32">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Package Name" Binding="{Binding Name, Mode=OneWay}" Width="220"/>
+                                    <DataGridTextColumn Header="Drive" Binding="{Binding VolumeName, Mode=OneWay}" Width="70"/>
+                                    <DataGridTextColumn Header="Version" Binding="{Binding Version, Mode=OneWay}" Width="120"/>
+                                    <DataGridTextColumn Header="PackageFullName" Binding="{Binding PackageFullName, Mode=OneWay}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+
+                <!-- 7. OFFLINE WINDOWS OS -->
+                <DockPanel Visibility="{Binding IsOfflineActive, Converter={StaticResource BoolToVis}}">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBlock Text="Offline Windows Installations" FontSize="22" FontWeight="Bold"/>
+                        <TextBlock Text="Scan dual-boot or backup Windows drives (Run as Admin to also read offline Registry hives) and transfer apps TO or FROM them."
+                                   Foreground="{StaticResource TextSecondary}" Margin="0,2,0,10"/>
+
+                        <DockPanel Margin="0,0,0,8">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Auto-Detect" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding DetectOfflineWindowsCommand}"/>
+                                <Button Content="Browse Root..." Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding BrowseOfflineRootCommand}"/>
+                                <Button Content="Scan Offline Apps" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Command="{Binding ScanOfflineAppsCommand}"/>
+                                <Button Content="Exact Sizes" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding SizeOfflineAppsCommand}"/>
+                            </StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="260"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <ComboBox Grid.Column="0" ItemsSource="{Binding OfflineInstalls}" SelectedItem="{Binding SelectedOfflineInstall}" DisplayMemberPath="DisplaySummary"/>
+                                <TextBox Grid.Column="2" Text="{Binding OfflineRootPath, UpdateSourceTrigger=PropertyChanged}" ToolTip="Offline Windows root path (e.g. E:\)"/>
+                            </Grid>
+                        </DockPanel>
+                    </StackPanel>
+
+                    <!-- Bottom Transfer Controls: FROM Offline & TO Offline -->
+                    <UniformGrid DockPanel.Dock="Bottom" Columns="2" Margin="0,12,0,0">
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="Transfer FROM Offline Windows → Live Windows" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8"/>
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right" Content="Browse..." Style="{StaticResource SecondaryButton}" Padding="8,4" Margin="6,0,0,0" Command="{Binding BrowseOfflineDestCommand}"/>
+                                    <TextBox Text="{Binding OfflineTransferDestPath, UpdateSourceTrigger=PropertyChanged}" ToolTip="Destination path on Live Windows"/>
+                                </DockPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <CheckBox Content="Move (remove from offline OS)" IsChecked="{Binding OfflineMoveInsteadOfCopy}" Margin="0,0,14,0"/>
+                                    <CheckBox Content="Leave junction on offline OS" IsChecked="{Binding OfflineCreateJunction}"/>
+                                </StackPanel>
+                                <DockPanel Margin="0,0,0,8" Visibility="{Binding OfflineCreateJunction, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock DockPanel.Dock="Left" Text="Boot-time target:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}" Margin="0,0,6,0" FontSize="11.5"/>
+                                    <TextBox Text="{Binding OfflineBootTargetPath, UpdateSourceTrigger=PropertyChanged}" FontSize="12" Padding="6,4"/>
+                                </DockPanel>
+                                <Button Content="Transfer Selected Offline App" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Command="{Binding TransferFromOfflineCommand}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorder}" Margin="6,0,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Transfer FROM Live Windows → Offline Windows" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8"/>
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right" Content="Live Src..." Style="{StaticResource SecondaryButton}" Padding="8,4" Margin="6,0,0,0" Command="{Binding BrowseLiveToOfflineSourceCommand}"/>
+                                    <TextBox Text="{Binding LiveToOfflineSourcePath, UpdateSourceTrigger=PropertyChanged}" ToolTip="Live app folder"/>
+                                </DockPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right" Content="Offline Dst..." Style="{StaticResource SecondaryButton}" Padding="8,4" Margin="6,0,0,0" Command="{Binding BrowseLiveToOfflineDestCommand}"/>
+                                    <TextBox Text="{Binding LiveToOfflineDestPath, UpdateSourceTrigger=PropertyChanged}" ToolTip="Destination inside offline Windows drive"/>
+                                </DockPanel>
+                                <DockPanel>
+                                    <CheckBox Content="Move + leave NTFS junction on Live OS" IsChecked="{Binding LiveToOfflineLeaveJunction}" VerticalAlignment="Center"/>
+                                    <Button DockPanel.Dock="Right" Content="Send to Offline OS" Style="{StaticResource PrimaryButton}" Command="{Binding TransferToOfflineCommand}"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <DataGrid ItemsSource="{Binding OfflineApps}" SelectedItem="{Binding SelectedOfflineApp}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Offline App" Binding="{Binding Name, Mode=OneWay}" Width="200"/>
+                            <DataGridTextColumn Header="Source" Binding="{Binding Source, Mode=OneWay}" Width="165"/>
+                            <DataGridTextColumn Header="Profile" Binding="{Binding UserProfileName, Mode=OneWay}" Width="95"/>
+                            <DataGridTextColumn Header="Size" Binding="{Binding SizeBytes, Mode=OneWay, Converter={StaticResource ByteSizeConverter}}" Width="90"/>
+                            <DataGridTextColumn Header="Offline Path" Binding="{Binding FullPath, Mode=OneWay}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+
+                <!-- 8. BACKUP, COMPRESS & ENCRYPT -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding IsBackupActive, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="Backup, Compress &amp; Encrypt" FontSize="22" FontWeight="Bold"/>
+                        <TextBlock Text="Package any app or folder into a compressed .zip or AES-256-GCM authenticated encrypted .amenc archive, and restore cleanly."
+                                   Foreground="{StaticResource TextSecondary}" Margin="0,2,0,14"/>
+
+                        <!-- Create Backup -->
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Create Backup Archive" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="135"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="10"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="10"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="10"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Source Folder" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding BackupSourcePath, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <Button Grid.Row="0" Grid.Column="2" Content="Browse..." Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding BrowseBackupSourceCommand}"/>
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Archive Output" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BackupArchiveOutputPath, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <Button Grid.Row="2" Grid.Column="2" Content="Save As..." Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding BrowseBackupOutputCommand}"/>
+
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Compression" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}"/>
+                                    <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding CompressionLevelOptions}" SelectedItem="{Binding BackupCompressionLevel}" Width="180" HorizontalAlignment="Left"/>
+
+                                    <TextBlock Grid.Row="6" Grid.Column="0" Text="Password (Optional)" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}"/>
+                                    <PasswordBox Grid.Row="6" Grid.Column="1" x:Name="BackupPasswordBox" PasswordChanged="BackupPasswordBox_PasswordChanged"
+                                                 ToolTip="Leave blank for standard compressed ZIP; enter a password to encrypt with AES-256-GCM (.amenc)"/>
+                                    <Button Grid.Row="6" Grid.Column="2" Content="Create Backup" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Command="{Binding CreateBackupCommand}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Inspect & Restore Backup -->
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Inspect &amp; Restore From Backup Archive" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="135"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="10"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="10"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Archive File" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding RestoreArchivePath, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <Button Grid.Row="0" Grid.Column="2" Content="Browse..." Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding BrowseRestoreArchiveCommand}"/>
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Restore Destination" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}"/>
+                                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding RestoreDestinationPath, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="Leave blank to restore to the original path recorded inside the backup"/>
+                                    <Button Grid.Row="2" Grid.Column="2" Content="Browse..." Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding BrowseRestoreDestCommand}"/>
+
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Password (if .amenc)" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}"/>
+                                    <PasswordBox Grid.Row="4" Grid.Column="1" x:Name="RestorePasswordBox" PasswordChanged="RestorePasswordBox_PasswordChanged"/>
+                                    <StackPanel Grid.Row="4" Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
+                                        <Button Content="Inspect / Verify" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding InspectBackupCommand}"/>
+                                        <Button Content="Restore Backup" Style="{StaticResource PrimaryButton}" Command="{Binding RestoreBackupCommand}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <CheckBox Content="Overwrite existing destination folder (safe atomic backup &amp; rollback)" IsChecked="{Binding RestoreOverwriteExisting}" Margin="0,12,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Backup Output Report -->
+                        <Border Style="{StaticResource CardBorder}" Background="{StaticResource BgInput}">
+                            <TextBlock Text="{Binding BackupReportText}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+            </Grid>
+        </DockPanel>
+    </Grid>
+</Window>
