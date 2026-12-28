@@ -1,0 +1,46 @@
+[workspace]
+resolver = "3"
+members = ["crates/appmover-core", "crates/appmover-cli", "crates/appmover-egui"]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/78tacos/App_Mover"
+
+[workspace.dependencies]
+appmover-core = { path = "crates/appmover-core" }
+aes-gcm = "0.10"
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+hmac = "0.12"
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+rand = "0.8"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+winreg = "0.56"
+zeroize = "1"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[workspace.dependencies.windows]
+version = "0.62"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_IO",
+    "Win32_System_RestartManager",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
