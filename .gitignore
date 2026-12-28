@@ -1,7 +1,5 @@
-bin/
-obj/
-.vs/
-*.user
-*.suo
-*.log
-publish/
+/target
+/dist
+*.tmp
+.DS_Store
+Thumbs.db
